@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HypnoTube Random Player</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #8a2be2;
+            --bg: #0a0a0c;
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --text: #ffffff;
+            --text-dim: #a0a0a0;
+            --accent: #ff4081;
+            --danger: #ff4b4b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .background-glow {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80vw;
+            height: 80vh;
+            background: radial-gradient(circle, rgba(138, 43, 226, 0.1) 0%, transparent 70%);
+            z-index: -1;
+            filter: blur(50px);
+        }
+
+        /* Sidebar for Favorites */
+        .sidebar {
+            width: 320px;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            z-index: 10;
+        }
+
+        .sidebar h2 {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            font-weight: 600;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .fav-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-right: 5px;
+        }
+
+        .fav-item {
+            background: var(--card-bg);
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+            font-size: 0.85rem;
+            line-height: 1.4;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            position: relative;
+            group: hover;
+        }
+
+        .fav-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--primary);
+        }
+
+        .fav-item span {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .delete-btn {
+            background: rgba(255, 75, 75, 0.1);
+            color: var(--danger);
+            padding: 6px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            opacity: 0;
+            transition: all 0.2s ease;
+            border: 1px solid rgba(255, 75, 75, 0.2);
+        }
+
+        .fav-item:hover .delete-btn {
+            opacity: 1;
+        }
+
+        .delete-btn:hover {
+            background: var(--danger);
+            color: white;
+            transform: scale(1.1);
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+        }
+
+        h1 {
+            font-weight: 600;
+            font-size: 1.5rem;
+            letter-spacing: -0.5px;
+            background: linear-gradient(45deg, #fff, #8a2be2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            padding: 15px;
+            background: var(--card-bg);
+            backdrop-filter: blur(15px);
+            border-radius: 100px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            margin: 0 auto;
+        }
+
+        button {
+            background: transparent;
+            border: none;
+            color: white;
+            cursor: pointer;
+            padding: 12px 20px;
+            border-radius: 50px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            box-shadow: 0 4px 15px rgba(138, 43, 226, 0.3);
+        }
+
+        .btn-primary:hover {
+            background: #9d4edd;
+        }
+
+        .btn-save {
+            background: rgba(255, 64, 129, 0.1);
+            color: var(--accent);
+            border: 1px solid rgba(255, 64, 129, 0.2);
+        }
+
+        .btn-save:hover {
+            background: var(--accent);
+            color: white;
+        }
+
+        .video-info {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        #video-title {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        #video-status {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+
+        .loader {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: none;
+        }
+
+        .loader.active {
+            display: block;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="background-glow"></div>
+
+    <aside class="sidebar">
+        <h2><span>❤️</span> Favoritos</h2>
+        <div class="fav-list" id="fav-list">
+            <!-- Favorites will appear here -->
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="container">
+            <div class="header">
+                <h1>HypnoTube <span style="font-weight: 300;">Random</span></h1>
+                <div id="video-status">Esperando...</div>
+            </div>
+
+            <div class="video-container">
+                <video id="player" controls autoplay></video>
+                <div class="loader" id="loader">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+
+            <div class="video-info">
+                <div id="video-title">Selecciona un video para comenzar</div>
+            </div>
+
+            <div class="controls">
+                <button onclick="skip(-10)">
+                    <span>↺</span> -10s
+                </button>
+                <button class="btn-primary" id="next-btn" onclick="fetchRandomVideo()">
+                    <span>✦</span> Siguiente
+                </button>
+                <button class="btn-save" id="save-btn" onclick="saveCurrentVideo()">
+                    <span>❤️</span> Guardar
+                </button>
+                <button onclick="skip(10)">
+                    +10s <span>↻</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const player = document.getElementById('player');
+        const nextBtn = document.getElementById('next-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const titleEl = document.getElementById('video-title');
+        const statusEl = document.getElementById('video-status');
+        const loader = document.getElementById('loader');
+        const favListEl = document.getElementById('fav-list');
+
+        let currentVideo = null;
+
+        async function fetchRandomVideo() {
+            try {
+                setLoading(true);
+                nextBtn.disabled = true;
+                statusEl.textContent = 'Buscando video aleatorio...';
+                
+                const response = await fetch('/api/random');
+                const data = await response.json();
+                
+                if (data.error) throw new Error(data.error);
+                
+                playVideo(data);
+
+            } catch (error) {
+                console.error(error);
+                titleEl.textContent = 'Error al cargar video';
+                statusEl.textContent = 'Reintentando en 3s...';
+                setTimeout(fetchRandomVideo, 3000);
+            } finally {
+                setLoading(false);
+                nextBtn.disabled = false;
+            }
+        }
+
+        function playVideo(videoData) {
+            currentVideo = videoData;
+            player.src = '/api/proxy?url=' + encodeURIComponent(videoData.url);
+            titleEl.textContent = videoData.title;
+            statusEl.textContent = 'Reproduciendo';
+            
+            player.play().catch(e => {
+                console.log("Auto-play blocked");
+                statusEl.textContent = 'Click para reproducir';
+            });
+        }
+
+        async function saveCurrentVideo() {
+            if (!currentVideo) return;
+            
+            try {
+                const response = await fetch('/api/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(currentVideo)
+                });
+                
+                if (response.ok) {
+                    loadFavorites();
+                    saveBtn.textContent = '✅ Guardado';
+                    setTimeout(() => saveBtn.innerHTML = '<span>❤️</span> Guardar', 2000);
+                }
+            } catch (error) {
+                console.error('Error saving:', error);
+            }
+        }
+
+        async function removeFavorite(videoData, event) {
+            event.stopPropagation();
+            if (!confirm('¿Eliminar de favoritos?')) return;
+            
+            try {
+                const response = await fetch('/api/remove', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(videoData)
+                });
+                
+                if (response.ok) {
+                    loadFavorites();
+                }
+            } catch (error) {
+                console.error('Error removing:', error);
+            }
+        }
+
+        async function loadFavorites() {
+            try {
+                const response = await fetch('/api/favorites');
+                const favorites = await response.json();
+                
+                favListEl.innerHTML = '';
+                favorites.reverse().forEach(fav => {
+                    if (fav.url === 'test_url_2') return; // Hide test items
+                    
+                    const item = document.createElement('div');
+                    item.className = 'fav-item';
+                    
+                    const titleSpan = document.createElement('span');
+                    titleSpan.textContent = fav.title;
+                    item.appendChild(titleSpan);
+                    
+                    const delBtn = document.createElement('div');
+                    delBtn.className = 'delete-btn';
+                    delBtn.innerHTML = '🗑️';
+                    delBtn.onclick = (e) => removeFavorite(fav, e);
+                    item.appendChild(delBtn);
+                    
+                    item.onclick = () => playVideo(fav);
+                    favListEl.appendChild(item);
+                });
+            } catch (error) {
+                console.error('Error loading favorites:', error);
+            }
+        }
+
+        function skip(seconds) {
+            player.currentTime += seconds;
+        }
+
+        function setLoading(isLoading) {
+            loader.classList.toggle('active', isLoading);
+            player.style.opacity = isLoading ? '0.3' : '1';
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && e.target === document.body) {
+                e.preventDefault();
+                fetchRandomVideo();
+            }
+            if (e.code === 'ArrowRight') skip(10);
+            if (e.code === 'ArrowLeft') skip(-10);
+        });
+
+        // Initialize
+        loadFavorites();
+        fetchRandomVideo();
+    </script>
+</body>
+</html>
